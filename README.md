@@ -79,3 +79,11 @@ Local uses a local state file, which is git-ignored.
 - There are no secrets today. If one is needed, read it at runtime from SSM Parameter Store or Secrets Manager, with IAM scoped to that one parameter. Never put it in tfvars or Terraform state.
 - CI does not deploy. I would add a GitHub OIDC role per environment, a plan on every pull request and an apply after approval.
 - Add security scanning (trivy or checkov), pre-commit hooks, and API authentication or a WAF.
+
+## Versioning
+
+- **Terraform** is pinned in `.tool-versions` and CI reads the same version. Each environment sets `required_version`, so an older binary fails fast.
+- **Providers** use a pessimistic constraint (`~> 6.60`), so patch and minor updates are allowed but a major upgrade is a deliberate change. Each environment commits its `.terraform.lock.hcl`, so everyone and CI install identical provider builds.
+- **Modules** are called by relative path inside this repo, so they always change together with the environments. If they were shared across repos, I would publish them from their own repo, tag releases (`v1.2.0`) and pin with `source = "git::https://...//modules/api?ref=v1.2.0"`. Each environment upgrades on its own schedule, staging first, prod after.
+- **Releases** of this repo are git tags with semantic versions. A change to a module's inputs or outputs that breaks callers is a major version.
+- **Application images** (for the ECS scenario) are tagged with the git SHA and never reused, so any deploy can be traced and rolled back.
