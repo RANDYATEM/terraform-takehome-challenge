@@ -1,11 +1,10 @@
 # terraform-takehome-challenge
 
-A small API (API Gateway HTTP API -> Lambda inside a VPC) that returns a build ID, written in Terraform.
-It runs locally against MiniStack (a local AWS emulator), and is structured so staging and prod can be
-deployed from the same code with different settings.
+A small API (API Gateway HTTP API -> Lambda inside a VPC) that returns a build ID, written in Terraform. It runs locally against MiniStack (a local AWS emulator), and is structured so staging and prod can be deployed from the same code with different settings.
 
 ## Layout
 
+```text
 code/ Lambda source (Node.js)
 modules/
 network/ VPC, subnets, NAT gateways, route tables
@@ -15,24 +14,29 @@ local/ Deploys to MiniStack (the default for development)
 staging/ Real AWS, remote state in S3
 prod/ Real AWS, remote state in S3, 3 AZs, a NAT gateway per AZ
 .github/workflows/ CI: formatting, validation and tests
+```
 
 ## Local development
 
 Requirements: Docker, Node.js and Terraform 1.15.8 (see `.tool-versions`).
 
+```bash
 docker compose up -d
 (cd code && npm install)
 cd environments/local
 terraform init
 terraform apply
 curl "$(terraform output -raw api_url)"
+```
 
 ## Tests
 
 The tests use a mocked AWS provider, so they need no Docker and no credentials.
 
-cd modules/network && terraform init -backend=false && terraform test
-cd modules/api && terraform init -backend=false && terraform test
+```bash
+(cd modules/network && terraform init -backend=false && terraform test)
+(cd modules/api && terraform init -backend=false && terraform test)
+```
 
 ## Environments
 
@@ -46,40 +50,32 @@ cd modules/api && terraform init -backend=false && terraform test
 | API throttle (rate / burst) | 50 / 100 | 50 / 100 | 200 / 400 |
 | VPC CIDR | 10.0.0.0/16 | 10.10.0.0/16 | 10.20.0.0/16 |
 
-Each environment is a thin folder that calls the two modules with its own `terraform.tfvars`.
-To add an environment, copy a folder, edit `terraform.tfvars` and change the state key in `backend.tf`.
-`terraform.tfvars` holds settings only. Never put credentials in it.
+Each environment is a thin folder that calls the two modules with its own `terraform.tfvars`. To add an environment, copy a folder, edit `terraform.tfvars` and change the state key in `backend.tf`. `terraform.tfvars` holds settings only. Never put credentials in it.
 
 Staging and prod are validated in CI but not applied from this repo.
 
 ## Remote state
 
-Staging and prod keep state in S3 with native locking (`use_lockfile`), so a team shares one state
-and cannot apply at the same time. Put the real bucket name in `backend.hcl`, then:
+Staging and prod keep state in S3 with native locking (`use_lockfile`), so a team shares one state and cannot apply at the same time. Put the real bucket name in `backend.hcl`, then:
 
+```bash
 terraform init -backend-config=backend.hcl
+```
 
 Local uses a local state file, which is git-ignored.
 
 ## Design decisions
 
-- **Modules and environments are separate.** The modules know nothing about which environment
-they are in. Everything environment-specific comes in through variables.
-- **The emulator belongs to the `local` environment.** Only its provider points at MiniStack, so
-staging or prod code can never be run against `localhost` by accident.
-- **Least privilege.** The Lambda role can only write to its own log group, plus the AWS-managed
-VPC access policy that Lambda needs. The Lambda security group allows no inbound and HTTPS only outbound.
-- **Cost versus resilience is a setting.** `single_nat_gateway` and `az_count` trade cost for
-availability. Local and staging are cheap, prod is resilient.
+- **Modules and environments are separate.** The modules know nothing about which environment they are in. Everything environment-specific comes in through variables.
+- **The emulator belongs to the `local` environment.** Only its provider points at MiniStack, so staging or prod code can never be run against `localhost` by accident.
+- **Least privilege.** The Lambda role can only write to its own log group, plus the AWS-managed VPC access policy that Lambda needs. The Lambda security group allows no inbound and HTTPS only outbound.
+- **Cost versus resilience is a setting.** `single_nat_gateway` and `az_count` trade cost for availability. Local and staging are cheap, prod is resilient.
 - **Operations basics are on by default.** Log retention, API access logs and throttling are all set.
 
 ## Known gaps and next steps
 
-- `npm install` reports vulnerabilities in the starter Lambda's dependencies. I did not run
-`npm audit fix`, because that changes the application code.
+- `npm install` reports vulnerabilities in the starter Lambda's dependencies. I did not run `npm audit fix`, because that changes the application code.
 - Staging and prod were validated, not applied, because no AWS account was used.
-- There are no secrets today. If one is needed, read it at runtime from SSM Parameter Store or
-Secrets Manager, with IAM scoped to that one parameter. Never put it in tfvars or Terraform state.
-- CI does not deploy. I would add a GitHub OIDC role per environment, a plan on every pull request
-and an apply after approval.
+- There are no secrets today. If one is needed, read it at runtime from SSM Parameter Store or Secrets Manager, with IAM scoped to that one parameter. Never put it in tfvars or Terraform state.
+- CI does not deploy. I would add a GitHub OIDC role per environment, a plan on every pull request and an apply after approval.
 - Add security scanning (trivy or checkov), pre-commit hooks, and API authentication or a WAF.
