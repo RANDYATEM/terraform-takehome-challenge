@@ -1,0 +1,10 @@
+environment            = "prod"
+api_stage              = "prod"
+region                 = "us-east-1"
+vpc_cidr               = "10.20.0.0/16"
+az_count               = 3
+single_nat_gateway     = false
+lambda_memory_size     = 512
+log_retention_days     = 90
+throttling_rate_limit  = 200
+throttling_burst_limit = 400

@@ -4,8 +4,8 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.60"
     }
+    archive = {
+      source = "hashicorp/archive"
+    }
   }
-
-  required_version = ">= 1.15"
 }
-

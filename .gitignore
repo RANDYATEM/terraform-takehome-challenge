@@ -39,3 +39,9 @@ terraform.rc
 # Ignore Lambda build artifacts
 build/
 node_modules
+
+# Environment settings hold no secrets (never put credentials in them), so keep them in version control
+!environments/*/terraform.tfvars
+
+# Only environments are pinned; module lock files are a side effect of running tests
+modules/**/.terraform.lock.hcl
