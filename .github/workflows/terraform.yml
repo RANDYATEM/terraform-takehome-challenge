@@ -1,55 +1,50 @@
 name: terraform
-
 on:
-pull_request:
-push:
-branches: [main]
-
+  pull_request:
+  push:
+    branches: [main]
 permissions:
-contents: read
-
+  contents: read
 env:
-TF_VERSION: "1.15.8"
-
+  TF_VERSION: "1.15.8"
 jobs:
-fmt:
-runs-on: ubuntu-latest
-steps:
-- uses: actions/checkout@v4
-- uses: hashicorp/setup-terraform@v3
-with:
-terraform_version: ${{ env.TF_VERSION }}
-- name: Check formatting
-run: terraform fmt -check -recursive
-
-validate:
-runs-on: ubuntu-latest
-strategy:
-matrix:
-environment: [local, staging, prod]
-steps:
-- uses: actions/checkout@v4
-- uses: hashicorp/setup-terraform@v3
-with:
-terraform_version: ${{ env.TF_VERSION }}
-- name: Init and validate
-working-directory: environments/${{ matrix.environment }}
-run: |
-terraform init -backend=false -input=false
-terraform validate
-
-test:
-runs-on: ubuntu-latest
-strategy:
-matrix:
-module: [network, api]
-steps:
-- uses: actions/checkout@v4
-- uses: hashicorp/setup-terraform@v3
-with:
-terraform_version: ${{ env.TF_VERSION }}
-- name: Run module tests
-working-directory: modules/${{ matrix.module }}
-run: |
-terraform init -backend=false -input=false
-terraform test
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - run: terraform fmt -check -recursive
+  validate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [local, staging, prod]
+    defaults:
+      run:
+        working-directory: environments/${{ matrix.env }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - run: terraform init -backend=false
+      - run: terraform validate
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [network, api]
+    defaults:
+      run:
+        working-directory: modules/${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - run: terraform init -backend=false
+      - run: terraform test
