@@ -39,3 +39,6 @@ terraform.rc
 # Ignore Lambda build artifacts
 build/
 node_modules
+
+# Environment settings hold no secrets (never put credentials in them), so keep them in version control
+!environments/*/terraform.tfvars
